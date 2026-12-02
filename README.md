@@ -1,4 +1,4 @@
-# 极光圣诞树 · Aurora Noël
+# xingyuan
 
 ![预览](docs/preview.png)
 
@@ -83,3 +83,15 @@ KV 是最终一致的，新生成的分享链接可能需要最多约 60 秒才�
 - Cormorant Garamond 与 Noto Serif SC 按 SIL Open Font License 分发，许可文件位于 `public/fonts/`
 - 手势识别使用 [MediaPipe Hands](https://developers.google.com/mediapipe)（Apache-2.0）
 - 默认音乐为外链 Ikson《Christmas》；外链不可用时播放项目内生成的《Silent Night》八音盒编曲
+
+## xingyuan 增强版
+
+基于 https://github.com/wdaaaa/aurora-noel 的 MIT 开源版本修改，保留原作者许可。
+
+新增四套配色、爱心与银河粒子形态、流星雨、星愿烟花、飘雪强度与自动旋转开关。手机默认轻量渲染；可用 ?full 强制完整效果，?lite 强制轻量。
+
+点击「制作祝福链接」可分享名字、祝福、配色和场景设置。新链接通过 URL hash 保存，不依赖服务器，不设到期时间（网站需持续在线）。链接里的内容可被持有链接的人读取。此方式不包含本地照片与音乐；它们仅存于当前设备。原版 ?gift 云相册接口仍保留供自行配置 Cloudflare / Netlify 的用户使用，当前静态部署没有启用云相册接口。
+
+运行：npm install，然后 npm run dev。构建：npm run build。链接校验：node scripts/test-wish.mjs。
+
+在线体验：https://aurora-noel-winter-wishes.proud-tetra-1210.chatgpt.site/
