@@ -9,13 +9,15 @@ import { dateCountdown, defaultPhotos, localRead, localWrite, photoStorage } fro
 import { defaultTrack, useSound } from './sound'
 import { HandController } from './hand'
 import { Intro } from './intro'
-import { createShareLink, loadGift, loadGiftAudio } from './share'
+import { loadGift, loadGiftAudio } from './share'
+import { readWish, createWishLink } from './wish'
 import './styles.css'
 
-const lite=new URLSearchParams(location.search).has('lite')
+const sharedWish=readWish(location.hash)
+const lite=new URLSearchParams(location.search).has('lite') || (matchMedia('(max-width: 640px)').matches && !new URLSearchParams(location.search).has('full'))
 const initialSettings={
   particles:lite?1500:6000,boxes:lite?80:220,bells:lite?80:220,
-  primary:'#ffd98a',accent:'#ff5964',box1:'#a02a41',box2:'#2d7561',bellColor:'#f2c14e',
+  snow:1,meteors:true,fireworks:false,rotate:true,theme:'classic',primary:'#ffd98a',accent:'#ff5964',box1:'#a02a41',box2:'#2d7561',bellColor:'#f2c14e',
 }
 const emptyHand={x:.5,y:.5,present:false,gesture:'idle'}
 const storageKeys={name:'aurora-noel:name',message:'aurora-noel:message',removed:'ct_removed_defaults'}
@@ -79,10 +81,24 @@ function Settings({settings,setSettings,mode,setMode,sound}) {
       <FileButton accept="audio/*" onFiles={files=>sound.upload(files[0])}><Upload size={15}/> 上传本地音乐</FileButton>
     </section>
     <section className="panel-section">
+      <h3>冬夜配色</h3>
+      <div className="theme-grid">{[
+        ['classic','烛光圣诞','#ffd98a','#ff5964'],['ice','冰蓝极光','#a0ecff','#799bff'],
+        ['rose','玫瑰星愿','#ffb5d4','#d599ff'],['mint','薄荷秘境','#9affd8','#fff3bc'],
+      ].map(([id,label,primary,accent])=><button key={id} aria-pressed={settings.theme===id} onClick={()=>setSettings(s=>({...s,theme:id,primary,accent,bellColor:primary,box1:accent,box2:primary}))}><span style={{background:`linear-gradient(135deg,${primary},${accent})`}}/>{label}</button>)}</div>
+    </section>
+    <section className="panel-section">
+      <h3>冬夜氛围</h3>
+      <Range label="飘雪强度" min={0} max={2} step={0.5} value={settings.snow} onChange={v=>set('snow',v)}/>
+      <div className="effect-options">{[['meteors','流星雨'],['fireworks','星愿烟花'],['rotate','自动旋转']].map(([key,label])=><label key={key}><input type="checkbox" checked={settings[key]} onChange={e=>set(key,e.target.checked)}/>{label}</label>)}</div>
+    </section>
+    <section className="panel-section">
       <h3>展示模式</h3>
       <div className="segmented" aria-label="展示模式">
         <button onClick={()=>setMode('tree')} aria-pressed={mode==='tree'}><TreePine size={15}/> 圣诞树</button>
         <button onClick={()=>setMode('float')} aria-pressed={mode==='float'}><Sparkles size={15}/> 星光漂浮</button>
+        <button onClick={()=>setMode('heart')} aria-pressed={mode==='heart'}>♡ 星愿爱心</button>
+        <button onClick={()=>setMode('galaxy')} aria-pressed={mode==='galaxy'}>✦ 旋转银河</button>
       </div>
     </section>
     <section className="panel-section">
@@ -127,7 +143,7 @@ function Panel({kind,close,children}) {
   </dialog>
 }
 
-function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,onClose}) {
+function BlessingForm({name,message,photos,removed,audioFile,audioTitle,settings,mode,onSave,onClose}) {
   const [draftName,setDraftName]=useState(name)
   const [draftMessage,setDraftMessage]=useState(message)
   const [link,setLink]=useState('')
@@ -142,17 +158,12 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
   const nextMessage=()=>draftMessage.trim().replace(/\s+/g,' ')||'愿今夜的星光，落在你身旁。'
   const preview=(nextName()?nextName()+'，':'')+nextMessage()
   async function generate() {
-    setBusy(true); setNotice(''); setLink(''); setCopied(false); setSharedAudio(false)
+    setBusy(true); setNotice(''); setLink(''); setCopied(false)
     const payload={name:nextName(),message:nextMessage()}
     onSave(payload)
     try {
-      const result=await createShareLink({
-        ...payload,removed,photos,audioFile,
-        onProgress:(index,total)=>setProgress(`正在压缩照片 ${index}/${total}`),
-        onAudioProgress:message=>setProgress(message),
-      })
-      setLink(result.url)
-      setSharedAudio(result.hasAudio)
+      setLink(createWishLink({...payload,settings,mode}))
+      setSharedAudio(false)
       setProgress('')
     } catch(error) {
       const messages={
@@ -184,7 +195,7 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
       <input ref={field} className="text-field" value={draftName} maxLength={24}
         placeholder="输入名字（可留空）" autoComplete="off" onChange={event=>setDraftName(event.target.value)}/>
       <h3 className="field-title">祝福语</h3>
-      <textarea className="text-field" value={draftMessage} maxLength={60} rows={3}
+      <textarea className="text-field" value={draftMessage} maxLength={60} rows={3} aria-label="祝福语"
         placeholder="写下想对朋友说的话" onChange={event=>setDraftMessage(event.target.value)}/>
       <p className="name-preview">{preview}</p>
       <div className="name-actions">
@@ -195,8 +206,8 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
     </section>
     <section className="panel-section">
       <h3>分享给朋友</h3>
-      <p className="share-hint">把祝福语和相册里的 {photos.length} 张照片打包成一个链接，朋友点开就能看到你的圣诞树。链接 30 天内有效。</p>
-      <p className="share-hint">{audioFile?`会同步当前音乐：${audioTitle}${audioFile.size>5*1024*1024?'（超过 5MB，无法同步）':''}`:'没有上传自定义音乐，朋友会听到默认曲目。'}</p>
+      <p className="share-hint">把祝福、配色和场景效果放进链接，朋友点开就能看到专属冬夜。无需登录，不设到期时间。</p>
+      <p className="share-hint">照片和本地音乐仅保存在当前设备，不包含在此链接中。朋友会看到默认相册并使用默认音乐。</p>
       <button type="button" className="primary share-generate" onClick={generate} disabled={busy}>
         {busy?<Loader2 className="share-spin" size={16}/>:<Share2 size={16}/>}{busy?'正在生成…':'生成分享链接'}
       </button>
@@ -208,9 +219,9 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
         </button>
         {navigator.share&&<button type="button" className="secondary" onClick={shareLink}><Share2 size={15}/>分享</button>}
       </div>}
-      {link&&<p className="notice">已包含 {photos.length} 张照片{sharedAudio?'和 1 首音乐':''}。</p>}
+      {link&&<p className="notice">已包含祝福与当前场景设置，可直接复制给朋友。</p>}
       {notice&&<p className="notice">{notice}</p>}
-      {!photos.length&&<p className="notice">相册里还没有照片，链接只会带上祝福语。</p>}
+      {!photos.length&&<p className="notice">可以先到圣诞布置选择配色与效果，再生成专属链接。</p>}
     </section>
   </div>
 }
@@ -242,11 +253,11 @@ function Help() {
 function App() {
   const [intro,setIntro]=useState(true)
   const [revealing,setRevealing]=useState(false)
-  const [name,setName]=useState(()=>localRead(storageKeys.name,''))
-  const [message,setMessage]=useState(()=>localRead(storageKeys.message,'愿今夜的星光，落在你身旁。'))
+  const [name,setName]=useState(()=>sharedWish?.name??localRead(storageKeys.name,''))
+  const [message,setMessage]=useState(()=>sharedWish?.message??localRead(storageKeys.message,'愿今夜的星光，落在你身旁。'))
   const [panel,setPanel]=useState(null)
-  const [mode,setMode]=useState('tree')
-  const [settings,setSettings]=useState(initialSettings)
+  const [mode,setMode]=useState(sharedWish?.mode||'tree')
+  const [settings,setSettings]=useState(()=>({...initialSettings,...(sharedWish?.settings||localRead('aurora-noel:settings',{}))}))
   const [tracking,setTracking]=useState(false)
   const [cameraStatus,setCameraStatus]=useState('off')
   const [status,setStatus]=useState('idle')
@@ -331,7 +342,7 @@ function App() {
     })
     return ()=>{cancelled=true}
   },[])
-  useEffect(()=>{world.current?.config(settings)},[settings])
+  useEffect(()=>{world.current?.config(settings);if(!sharedWish)localWrite('aurora-noel:settings',settings)},[settings])
   useEffect(()=>{world.current?.setMode(mode)},[mode])
   useEffect(()=>{world.current?.photos(photos)},[defaults,removed,uploads,gift])
 
@@ -397,10 +408,10 @@ function App() {
     {revealing&&<>
       <div className="scene-shade" aria-hidden="true"/>
       <header className="topbar">
-        <div className="brand"><div className="brand-icon"><Snowflake size={23} strokeWidth={1.35}/></div><span>Aurora <em>Noël</em></span></div>
+        <div className="brand"><div className="brand-icon"><Snowflake size={23} strokeWidth={1.35}/></div><span>xingyuan</span></div>
         <div className="header-actions">
           <div className="status" data-active={status!=='idle'} aria-live="polite">
-            <span className="status-dot"/><span>{mode==='tree'?'圣诞树':'星光漂浮'}</span><i/><span>{gestureLabel}</span>{lite&&<small>LITE</small>}
+            <span className="status-dot"/><span>{{tree:'圣诞树',float:'星光漂浮',heart:'星愿爱心',galaxy:'旋转银河'}[mode]}</span><i/><span>{gestureLabel}</span>{lite&&<small>LITE</small>}
           </div>
           <button type="button" className="icon-button music-toggle" data-sound-toggle aria-label={sound.playing?'暂停音乐':'播放音乐'}
             title={sound.playing?'暂停音乐':'播放音乐'} onClick={sound.toggle} aria-pressed={sound.playing}>
@@ -413,6 +424,7 @@ function App() {
           {giftState==='loading'&&<p className="gift-badge">正在加载好友的祝福…</p>}
           {giftState==='error'&&<p className="gift-badge is-error">分享链接已失效或不存在</p>}
           {giftState==='expired'&&<p className="gift-badge is-error">这份分享已过期</p>}
+          {sharedWish&&<p className="gift-badge"><Gift size={14}/>一份为你点亮的星光</p>}
           {giftActive&&<p className="gift-badge"><Gift size={13}/>来自 {gift.name||'朋友'} 的圣诞分享</p>}
           <h1 lang="en">Merry <em>Christmas</em></h1>
           <p className={'hero-wish'+(displayName?' is-personal':'')}>
@@ -425,7 +437,7 @@ function App() {
                 <Gift size={13}/>我也要做一棵<ArrowUpRight size={12} className="name-arrow"/>
               </button>
               :<button type="button" className="name-button" onClick={()=>setPanel('name')}>
-                <PenLine size={13}/>{name?'编辑祝福':'定制祝福'}<ArrowUpRight size={12} className="name-arrow"/>
+                <Share2 size={15}/>制作祝福链接
               </button>}
           </div>
         </div>
@@ -450,11 +462,13 @@ function App() {
       {panel&&<Panel key={panel} kind={panel} close={()=>setPanel(null)}>
         {panel==='settings'&&<Settings settings={settings} setSettings={setSettings} mode={mode} setMode={setMode} sound={sound}/>}
         {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} notice={notice} readOnly={giftActive}/>}
-        {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
+        {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} removed={removed} audioFile={sound.file} audioTitle={sound.title} settings={settings} mode={mode} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
         {panel==='help'&&<Help/>}
       </Panel>}
     </>}
     {intro&&<Intro name={displayName} message={displayMessage} blocked={sound.blocked} onUnlock={sound.unlock} onReveal={()=>setRevealing(true)} onFinish={()=>setIntro(false)}/>} 
   </div>
 }
-createRoot(document.getElementById('root')).render(<App/>)
+const root=import.meta.hot?.data.root??createRoot(document.getElementById('root'))
+if(import.meta.hot)import.meta.hot.data.root=root
+root.render(<App/>)

@@ -217,3 +217,31 @@ button svg{flex:none}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+/* Winter wishes: comfortable controls on desktop and touch screens. */
+.theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.theme-grid button{display:flex;align-items:center;gap:9px;padding:11px 9px;background:#102432;border:1px solid var(--line);border-radius:9px;font-size:14px;text-align:left}
+.theme-grid button[aria-pressed=true]{border-color:#edcc95;background:#3b3a32}
+.theme-grid button>span{width:20px;height:20px;border-radius:50%;box-shadow:0 0 14px #ffffff26}
+.effect-options{display:flex;flex-wrap:wrap;gap:14px;font-size:14px}
+.effect-options label{display:flex;align-items:center;gap:7px;cursor:pointer}
+.effect-options input{width:18px;height:18px;accent-color:#eec999}
+.panel .secondary,.panel .primary,.panel .segmented button,.range-control,.color-control,.share-hint,.notice,.gallery-panel p,.help-list p{font-size:14px}
+.text-field{font-size:16px}.panel .track-meta strong{font-size:14px}
+.status,.dock button span,.name-button,.help-button,.quick-hints{font-size:14px}
+.dock button{width:92px;min-height:72px}.name-button{min-height:44px;padding:8px 12px}
+.hero-wish{font-size:16px;max-width:380px}.hero-copy{max-width:min(44vw,420px)}
+.hero h1{font-size:clamp(38px,4.4vw,66px)}
+.countdown-label{font-size:12px}.countdown-unit>span{font-size:12px}.countdown-unit{width:40px}.countdown-unit strong{font-size:26px}
+.hero-actions{flex-wrap:wrap;gap:12px;margin-top:18px}
+button,input,textarea{touch-action:manipulation}
+textarea:focus-visible{outline:2px solid #f3cb8e;outline-offset:3px}
+@media(max-width:640px){
+ .hero-copy{max-width:calc(100vw - 40px)}
+ .hero h1{font-size:39px}.hero-wish{font-size:14px;max-width:320px}
+ .hero-actions{margin-top:10px;gap:10px}.name-button{font-size:14px}
+ .dock{gap:8px}.dock button{width:86px;height:66px;min-height:66px}.dock button span{font-size:14px}
+ .status{font-size:12px}.quick-hints{font-size:12px}.help-button{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+@media(max-width:759px){.dock button{flex-direction:column;gap:6px;width:88px;height:64px;min-height:64px;padding:5px}.dock button span{white-space:nowrap;font-size:14px}.dock button svg{width:20px;height:20px}.quick-hints>span:first-child{display:none}.hero-wish.is-personal{font-size:15px}.hero h1{white-space:normal}}

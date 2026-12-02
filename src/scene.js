@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { Pass } from 'three/addons/postprocessing/Pass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { makeEffects } from './effects'
 import { makeSky } from './sky'
 import { random } from './random'
 import { makeTree, startY } from './tree'
@@ -66,12 +67,12 @@ function ground() {
 }
 
 const snowVertex=`
-  uniform float time; uniform float pixels;
+  uniform float time; uniform float pixels; uniform float strength;
   attribute float seed; attribute float size;
   varying float vAlpha;
   void main(){
     vec3 p=position;
-    p.y=mod(p.y-time*(.36+seed*.77)+32.,28.)-10.;
+    p.y=mod(p.y-time*(.36+seed*.77)*strength+32.,28.)-10.;
     p.x+=sin(time*.5+seed*37.+p.y*.32)*(.38+seed*.5);
     p.z+=cos(time*.39+seed*41.)*.53;
     vec4 mv=modelViewMatrix*vec4(p,1.);
@@ -103,7 +104,7 @@ function snowfall(lite) {
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
   geo.setAttribute('seed',new T.Float32BufferAttribute(seeds,1))
   geo.setAttribute('size',new T.Float32BufferAttribute(sizes,1))
-  const snow=new T.Points(geo,new T.ShaderMaterial({ uniforms:{time:{value:0},pixels:{value:1}},
+  const snow=new T.Points(geo,new T.ShaderMaterial({ uniforms:{time:{value:0},pixels:{value:1},strength:{value:1}},
     vertexShader:snowVertex,fragmentShader:snowFragment,transparent:true,depthWrite:false,toneMapped:false }))
   snow.frustumCulled=false
   return snow
@@ -136,6 +137,9 @@ export function createWorld(element, options) {
   const tree=makeTree(lite,config)
   const gallery=makeGallery(reduce,renderer)
   tree.root.add(gallery.root)
+  let settings={...config}
+  const effects=makeEffects(lite)
+  scene.add(effects.group)
   const snow=snowfall(lite)
   const field=ground()
   scene.add(tree.root,snow,field.group)
@@ -239,9 +243,12 @@ export function createWorld(element, options) {
     spread=fit(spread,burst?1:0,burst?7.6:5.9,dt)
     if(burst && spread>.999)spread=1
     if(!burst && spread<.0007)spread=0
-    floating=fit(floating,mode==='float'?1:0,2.8,dt)
+    floating=fit(floating,mode!=='tree'?1:0,2.8,dt)
     level=fit(level,audio.current,6,dt)
-    tree.frame({time,dt,spread,burstWidth,floating,audio:level,pixels,reduce})
+    tree.frame({time,dt,spread,burstWidth,floating,audio:level,pixels,reduce,shape:mode==='heart'?1:mode==='galaxy'?2:0,rotate:settings.rotate!==false})
+    effects.frame(time,settings,reduce)
+    snow.visible=settings.snow>0
+    snow.material.uniforms.strength.value=settings.snow??1
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
@@ -254,7 +261,7 @@ export function createWorld(element, options) {
   }
   frameId=requestAnimationFrame(tick)
   return {
-    config: tree.update,
+    config(next){settings={...next};tree.update(next)},
     photos: gallery.update,
     setMode(next){ mode=next },
     dispose(){
@@ -268,6 +275,7 @@ export function createWorld(element, options) {
       window.removeEventListener('pointerup',up)
       window.removeEventListener('pointercancel',up)
       window.removeEventListener('blur',blur)
+      effects.dispose()
       gallery.dispose()
       sky.dispose()
       environment.dispose()

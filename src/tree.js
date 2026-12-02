@@ -121,6 +121,7 @@ const pointVertex=`
   uniform float pixels;
   uniform float audio;
   uniform float garland;
+  uniform float shape;
   attribute vec3 drift;
   attribute vec3 color;
   attribute float seed;
@@ -132,15 +133,27 @@ const pointVertex=`
   void main(){
     float s=seed*6.283185;
     vec3 target=position+drift;
+    if(shape>.5 && garland<.5){
+      float a=seed*6.283185;
+      if(shape<1.5){
+        float layer=.75+.25*sin(seed*173.);
+        target=vec3(16.*sin(a)*sin(a)*sin(a),13.*cos(a)-5.*cos(2.*a)-2.*cos(3.*a)-cos(4.*a),sin(seed*913.)*.9)*.42*layer;
+        target.y+=2.;
+      }else{
+        float r=2.+fract(seed*139.)*11.;
+        float angle=a*3.+r*.8+time*.12;
+        target=vec3(cos(angle)*r,sin(seed*913.)*.8,sin(angle)*r*.65);
+      }
+    }
     target.xz*=burstWidth;
-    float expansion=mix(floating*.76,1.,spread);
+    float expansion=mix(floating*(shape>.5?1.:.76),1.,spread);
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
     float wave=.5+.5*sin(time*(1.3+seed*3.)+s*4.);
     vBurst=smoothstep(0.06,.78,spread);
     float chase=pow(.5+.5*sin(position.y*1.58-time*1.85),3.);
     float sparkle=mix(.67+.68*pow(wave,2.),.93+.21*wave+.23*chase,garland);
-    vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst);
+    vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst+floating*1.5);
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
     float sparkSize=size+vBurst*(3.8+5.1*seed*seed);
@@ -169,7 +182,7 @@ export function makePoints(rows, garland=false) {
   for(const [name,size] of [['position',3],['drift',3],['color',3],['seed',1],['size',1],['kind',1]]) {
     geometry.setAttribute(name,new T.Float32BufferAttribute(rows.flatMap(row=>row[name]),size))
   }
-  const uniforms={ time:{value:0}, spread:{value:0}, floating:{value:0}, burstWidth:{value:1}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0} }
+  const uniforms={ time:{value:0}, spread:{value:0}, floating:{value:0}, burstWidth:{value:1}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0},shape:{value:0} }
   const material=new T.ShaderMaterial({uniforms,vertexShader:pointVertex,fragmentShader:pointFragment,transparent:true,
     blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
   const points=new T.Points(geometry,material)
@@ -431,8 +444,8 @@ export function makeTree(lite, config) {
   update(config)
   return {
     root:tree, update,
-    frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce}) {
-      if(!reduce && floating<.05) tree.rotation.y+=dt*.12
+    frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,shape=0,rotate=true}) {
+      if(!reduce && rotate && floating<.05) tree.rotation.y+=dt*.12
       body.visible=floating<.98
       const size=Math.max(.001,1-floating)
       body.scale.setScalar(size)
@@ -451,7 +464,7 @@ export function makeTree(lite, config) {
         u.time.value=time;u.pixels.value=pixels;u.audio.value=audio
       }
       const u=particles.material.uniforms
-      u.spread.value=spread;u.floating.value=floating;u.burstWidth.value=burstWidth
+      u.shape.value=shape;u.spread.value=spread;u.floating.value=floating;u.burstWidth.value=burstWidth
     },
   }
 }
