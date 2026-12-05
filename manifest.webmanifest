@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "星愿 · 极光圣诞树",
+  "short_name": "星愿",
+  "description": "极光下的互动圣诞树：流星、烟花、爱心与银河，送出专属冬夜祝福。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071420",
+  "theme_color": "#071420",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
